@@ -3,10 +3,12 @@ CivicLens - Database (SQLite)
 Simple persistent storage for complaints.
 """
 
+import os
 import sqlite3
+from pathlib import Path
 from typing import Optional
 
-DB_PATH = "civiclens.db"
+DB_PATH = os.getenv("CIVICLENS_DB_PATH", "civiclens.db")
 
 
 def get_conn():
@@ -16,6 +18,7 @@ def get_conn():
 
 
 def init_db():
+    Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
     conn = get_conn()
     conn.execute("""
         CREATE TABLE IF NOT EXISTS complaints (

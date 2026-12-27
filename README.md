@@ -210,3 +210,7 @@ If you have limited time, implement in this order:
 5. **Multi-language support** - Shows inclusivity and social impact
 6. **Email notifications** - Shows production-readiness
 7. **CSV/PDF export** - Professional feature judges expect
+
+## Container deployment (Docker, Kubernetes, GCP)
+
+See [the deployment guide](deploy/README.md) for a Docker Compose demo, a private Kubernetes deployment, and deployment to an existing GKE cluster. The CI workflow exercises the HTTP API and dashboard on Compose and a local kind cluster. Real image inference requires an appropriately trained model checkpoint, not included in Git; no live AI calls are made in smoke tests.

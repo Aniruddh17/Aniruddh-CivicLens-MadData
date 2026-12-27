@@ -14,7 +14,6 @@ import json
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 # ──────────────────────────────────────────────────────────────────────────────
 
-client = OpenAI(api_key=OPENAI_API_KEY)
 
 PROMPT = """You are a civic complaint assistant. Look at this image carefully and generate a detailed, professional complaint report.
 
@@ -52,6 +51,8 @@ def generate_complaint(detection: dict, image_path: str = None) -> dict:
     )
 
     try:
+        # Configure the optional external AI integration only when invoked.
+        client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
         if image_path:
             # GPT-4o Vision — analyze actual image
             b64 = encode_image(image_path)

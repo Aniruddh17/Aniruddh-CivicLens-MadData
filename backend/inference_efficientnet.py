@@ -7,7 +7,7 @@ from torchvision import transforms, models
 from PIL import Image
 import os
 
-MODEL_PATH = "final_model.pt"
+MODEL_PATH = os.getenv("CIVICLENS_MODEL_PATH", "final_model.pt")
 IMAGE_SIZE = 224
 
 _model   = None

@@ -1,0 +1,50 @@
+name: Container integration
+on:
+  push:
+    branches: [main, feature/cloud-deployment]
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'civiclens-dashboard/**'
+      - 'deploy/**'
+      - 'compose.yaml'
+      - '.github/workflows/containers.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start containers
+        run: docker compose up --build -d --wait
+      - name: Test Compose API and dashboard
+        run: |
+          curl --fail --silent http://127.0.0.1:8080/ >/dev/null
+          python deploy/smoke.py http://127.0.0.1:8080/api
+      - name: Stop Compose
+        if: always()
+        run: docker compose down
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: civiclens-ci
+      - name: Load locally built images and deploy Kubernetes resources
+        run: |
+          kind load docker-image --name civiclens-ci civiclens-backend:local civiclens-dashboard:local
+          kubectl apply -k deploy/k8s
+          kubectl rollout status deployment/backend --timeout=180s
+          kubectl rollout status deployment/dashboard --timeout=180s
+      - name: Test Kubernetes service through port forwarding
+        run: |
+          kubectl port-forward svc/dashboard 8080:8080 >/tmp/civiclens-forward.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 2 --fail --silent http://127.0.0.1:8080/ >/dev/null
+          python deploy/smoke.py http://127.0.0.1:8080/api
+      - name: Diagnostic output
+        if: failure()
+        run: |
+          kubectl get pods,svc,pvc || true
+          kubectl logs deployment/backend --tail=100 || true
+          kubectl logs deployment/dashboard --tail=100 || true

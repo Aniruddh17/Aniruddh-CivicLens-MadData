@@ -11,7 +11,6 @@ import os
 from datetime import datetime
 from pathlib import Path
 
-from inference_efficientnet import run_inference
 from complaint import generate_complaint
 from database import init_db, save_complaint, get_all_complaints, get_complaint_by_id, update_status
 from duplicate_check import check_duplicate
@@ -25,7 +24,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-UPLOAD_DIR = "uploads"
+UPLOAD_DIR = os.getenv("CIVICLENS_UPLOAD_DIR", "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
@@ -41,11 +40,22 @@ def root():
     return {"status": "CivicLens API running"}
 
 
+@app.get("/healthz")
+def healthz():
+    """Liveness probe independent of model weights or external AI services."""
+    return {"status": "ok"}
+
+
 @app.post("/report")
 async def report(file: UploadFile = File(...), lat: float = 0.0, lng: float = 0.0):
     """Upload image → AI detection + GPT-4o Vision complaint generation."""
 
-    ext = Path(file.filename).suffix or ".jpg"
+    model_path = os.getenv("CIVICLENS_MODEL_PATH", "final_model.pt")
+    if not Path(model_path).is_file():
+        raise HTTPException(status_code=503, detail="Image classification is unavailable: model weights are not configured.")
+    from inference_efficientnet import run_inference
+
+    ext = Path(file.filename or "").suffix or ".jpg"
     filename = f"{uuid.uuid4().hex}{ext}"
     filepath = os.path.join(UPLOAD_DIR, filename)
 
